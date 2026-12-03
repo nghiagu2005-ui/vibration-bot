@@ -302,13 +302,22 @@ def main():
     for name in sorted(os.listdir(in_dir)):
         if not name.endswith(".in"):
             continue
-        with open(os.path.join(in_dir, name), encoding="utf-8") as f:
-            case = json.loads(f.readline())
-        t = [float(x) for x in case["timestamps"]]
-        v = [float(x) for x in case["values"]]
-        label, onset = classify(t, v)
-        out = {"label": label, "onset_time": onset}
         stem = name[:-3]
+        try:
+            with open(os.path.join(in_dir, name), encoding="utf-8") as f:
+                case = json.loads(f.readline())
+            pairs = sorted(
+                (float(a), float(b))
+                for a, b in zip(case["timestamps"], case["values"])
+                if float(b) > 0
+            )
+            t = [p[0] for p in pairs]
+            v = [p[1] for p in pairs]
+            label, onset = classify(t, v)
+        except Exception:
+            # One malformed case must not sink the whole run.
+            label, onset = "insufficient_data", None
+        out = {"label": label, "onset_time": onset}
         with open(os.path.join(out_dir, stem + ".out"), "w", encoding="utf-8") as f:
             f.write(json.dumps(out) + "\n")
 
